@@ -1,0 +1,20 @@
+# Deep Learning & Vision Model
+torch>=2.0.0
+torchvision>=0.15.0
+pillow>=9.0.0
+
+# Machine Learning & DOM Model
+xgboost>=1.7.0
+scikit-learn>=1.2.0
+joblib>=1.2.0
+pandas>=1.5.0
+numpy>=1.23.0
+beautifulsoup4>=4.11.0
+
+# Backend API Server
+fastapi>=0.95.0
+uvicorn>=0.21.0
+pydantic>=1.10.0
+
+# Interactive Web Demo UI
+gradio>=3.30.0

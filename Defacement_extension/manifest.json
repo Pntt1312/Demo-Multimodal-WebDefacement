@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Multimodal Web Defacement Detector",
+  "version": "1.0",
+  "description": "Tự động phát hiện Web Defacement bằng Vision + DOM & Adaptive Fusion",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage"
+  ],
+  "content_scripts": [
+   {
+    "matches": ["<all_urls>"],
+    "js": ["observer.js"],
+    "run_at": "document_idle"
+   }
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Xem chi tiết quét Defacement"
+  }
+}
