@@ -1,7 +1,9 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # Deep Learning & Vision Model
-torch>=2.0.0
-torchvision>=0.15.0
-pillow>=9.0.0
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
+pillow==12.3.0
 
 # Machine Learning & DOM Model
 xgboost>=1.7.0
