@@ -161,41 +161,75 @@ def extract_dom_features_df(html_content, feature_names):
 # ==============================================================================
 # 3. THUẬT TOÁN TỰ ĐIỀU CHỈNH TRỌNG SỐ KHI XUNG ĐỘT
 # ==============================================================================
-def adaptive_fusion(p_vis: float, p_dom: float, meta_info: dict):
-    structural_tags = meta_info.get("structural_tags", 0)
-    total_links = meta_info.get("total_links", 0)
-    text_len = meta_info.get("text_len", 0)
-    has_strong_kw = meta_info.get("has_strong_kw", False)
+# def adaptive_fusion(p_vis: float, p_dom: float, meta_info: dict):
+#     structural_tags = meta_info.get("structural_tags", 0)
+#     total_links = meta_info.get("total_links", 0)
+#     text_len = meta_info.get("text_len", 0)
+#     has_strong_kw = meta_info.get("has_strong_kw", False)
 
-    conflict = abs(p_vis - p_dom)
+#     conflict = abs(p_vis - p_dom)
 
-    # 1. NẾU HAI NHÁNH ĐỒNG THUẬN (Chênh lệch < 40%) -> Giữ cân bằng 50:50
-    if conflict < 0.40 and not has_strong_kw:
-        w_vis, w_dom = 0.50, 0.50
-        mode = "Balanced (Hai nhánh đồng thuận)"
+#     # 1. NẾU HAI NHÁNH ĐỒNG THUẬN (Chênh lệch < 40%) -> Giữ cân bằng 50:50
+#     if conflict < 0.40 and not has_strong_kw:
+#         w_vis, w_dom = 0.50, 0.50
+#         mode = "Balanced (Hai nhánh đồng thuận)"
 
-    # 2. NẾU XUNG ĐỘT LỚN (Chênh lệch >= 40%) -> Bắt buộc bật Adaptive để phân xử
-    else:
-# 2A. DOM bắt được từ khóa tấn công rõ ràng HOẶC cực kỳ chắc chắn (>= 85%) -> Tin DOM
-        if has_strong_kw or p_dom >= 0.85:
-            w_vis, w_dom = 0.20, 0.80
-            mode = "Adaptive (Ưu tiên DOM - Phát hiện mã độc/từ khóa ẩn)"
+#     # 2. NẾU XUNG ĐỘT LỚN (Chênh lệch >= 40%) -> Bắt buộc bật Adaptive để phân xử
+#     else:
+# # 2A. DOM bắt được từ khóa tấn công rõ ràng HOẶC cực kỳ chắc chắn (>= 85%) -> Tin DOM
+#         if has_strong_kw or p_dom >= 0.85:
+#             w_vis, w_dom = 0.20, 0.80
+#             mode = "Adaptive (Ưu tiên DOM - Phát hiện mã độc/từ khóa ẩn)"
 
-        # 2B. Vision rất cao nhưng DOM sạch -> Dùng nội dung chữ & cấu trúc làm trọng tài
-        elif p_vis > p_dom:
-            if text_len >= 120 or structural_tags >= 4 or total_links >= 4:
-                w_vis, w_dom = 0.20, 0.80
-                mode = "Adaptive (Ưu tiên DOM - Giao diện đặc thù nhưng nội dung sạch)"
-            else:
-                w_vis, w_dom = 0.80, 0.20
-                mode = "Adaptive (Ưu tiên Vision - Nghi vấn Deface thuần hình ảnh)"
+#         # 2B. Vision rất cao nhưng DOM sạch -> Dùng nội dung chữ & cấu trúc làm trọng tài
+#         elif p_vis > p_dom:
+#             if text_len >= 120 or structural_tags >= 4 or total_links >= 4:
+#                 w_vis, w_dom = 0.20, 0.80
+#                 mode = "Adaptive (Ưu tiên DOM - Giao diện đặc thù nhưng nội dung sạch)"
+#             else:
+#                 w_vis, w_dom = 0.80, 0.20
+#                 mode = "Adaptive (Ưu tiên Vision - Nghi vấn Deface thuần hình ảnh)"
 
-        # 2C. DOM chỉ nghi ngờ nhẹ (50% - 85%) do HTML tĩnh tối giản, không có từ khóa độc hại -> Giữ cân bằng 50:50
+#         # 2C. DOM chỉ nghi ngờ nhẹ (50% - 85%) do HTML tĩnh tối giản, không có từ khóa độc hại -> Giữ cân bằng 50:50
+#         else:
+#             w_vis, w_dom = 0.50, 0.50
+#             mode = "Balanced (HTML tối giản - Không có chữ ký tấn công)"
+
+#     p_fusion = w_vis * p_vis + w_dom * p_dom
+#     return p_fusion, w_vis, w_dom, mode
+
+
+def adaptive_fusion(p_vis, p_dom, meta_info):
+    has_strong_kw = meta_info["has_strong_kw"]
+    tag_count = meta_info["raw_tag_count"]
+
+    # Trường hợp đặc biệt: Trang không có cấu trúc DOM (VD: file PDF, ảnh mở trực tiếp) và không có từ khóa deface
+    if tag_count < 15 and not has_strong_kw:
+        w_vis, w_dom = 0.80, 0.20
+        mode = "Adaptive (Ưu tiên Vision - Trang không có cấu trúc DOM)"
+
+    # Xung đột 1: Vision báo nguy hiểm cao (>70%), nhưng DOM báo rất an toàn (<25%)
+    elif p_vis > 0.70 and p_dom < 0.25:
+        if not has_strong_kw and tag_count >= 15:
+            # Giao diện Dark/Hacker-style nhưng mã nguồn chuẩn sạch -> Ưu tiên DOM
+            w_vis, w_dom = 0.25, 0.75
+            mode = "Adaptive (Ưu tiên DOM - Chống báo động giả giao diện tối)"
         else:
-            w_vis, w_dom = 0.50, 0.50
-            mode = "Balanced (HTML tối giản - Không có chữ ký tấn công)"
+            # Trang quá ít thẻ HTML, nghi vấn hacker up ảnh banner -> Ưu tiên Vision
+            w_vis, w_dom = 0.75, 0.25
+            mode = "Adaptive (Ưu tiên Vision - Nghi vấn Deface bằng hình ảnh)"
 
-    p_fusion = w_vis * p_vis + w_dom * p_dom
+    # Xung đột 2: Vision bị đánh lừa (<40%), nhưng DOM phát hiện bất thường (>60%)
+    elif p_vis < 0.40 and p_dom > 0.60:
+        w_vis, w_dom = 0.25, 0.75
+        mode = "Adaptive (Ưu tiên DOM - Phát hiện Deface ẩn mình)"
+
+    # Hai nhánh đồng thuận hoặc mức độ trung bình
+    else:
+        w_vis, w_dom = 0.50, 0.50
+        mode = "Balanced (Cân bằng 50:50)"
+
+    p_fusion = (w_vis * p_vis) + (w_dom * p_dom)
     return p_fusion, w_vis, w_dom, mode
 
 
